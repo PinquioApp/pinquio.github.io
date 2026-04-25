@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тянуть жребий</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f9f9f9;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+            color: #333;
+        }
+        h1 {
+            text-align: center;
+            font-size: 26px;
+            margin: 20px 0 25px;
+            color: #2c5282;
+        }
+        .cards {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-top: 20px;
+            min-height: 160px;
+        }
+        .card-container {
+            perspective: 1000px;
+            width: 100px;
+        }
+        .card {
+            width: 100%;
+            height: 140px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s ease-in-out;
+        }
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .card-front {
+            background: white;
+            color: #333;
+            border: 1px solid #e2e8f0;
+        }
+        .card-back {
+            background: #0d6efd;
+            color: white;
+            transform: rotateY(180deg);
+        }
+        button {
+            display: block;
+            margin: 20px auto;
+            padding: 12px 32px;
+            font-size: 18px;
+            background: #0d6efd;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .admin-panel {
+            background: #fff8e1;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-family: inherit;
+        }
+    </style>
+</head>
+<body>
+    <h1>Тянуть жребий</h1>
+    
+    <div class="admin-panel" id="adminPanel">
+        <h3>Админ-панель</h3>
+        <label>Элементы (по одному на строку):</label>
+        <textarea id="adminItems">1
+2
+3
+4
+5
+6</textarea>
+        <br>
+        <button onclick="saveConfig()">Сохранить список</button>
+        <br><br>
+        <label>Зафиксировать следующий результат:</label>
+        <select id="fixedResult"></select>
+        <button onclick="setFixed()">Применить</button>
+        <button onclick="clearFixed()">Сбросить</button>
+    </div>
+
+    <button onclick="startDraw()">Старт</button>
+    <div class="cards" id="cardsContainer"></div>
+
+    <script>
+        let items = ["1", "2", "3", "4", "5", "6"];
+        let fixedResult = null;
+
+        // Проверка админ-токена
+        const urlParams = new URLSearchParams(window.location.search);
+        const adminToken = urlParams.get('admin');
+        if (adminToken === 'secret777') {
+            document.getElementById('adminPanel').style.display = 'block';
+            loadAdminData();
+        }
+
+        function loadAdminData() {
+            const select = document.getElementById('fixedResult');
+            select.innerHTML = '<option value="">Не фиксировать</option>';
+            items.forEach((item, i) => {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = item;
+                select.appendChild(opt);
+            });
+            document.getElementById('adminItems').value = items.join('\n');
+        }
+
+        function saveConfig() {
+            items = document.getElementById('adminItems').value
+                .split('\n')
+                .map(s => s.trim())
+                .filter(s => s);
+            loadAdminData();
+        }
+
+        function setFixed() {
+            const idx = document.getElementById('fixedResult').value;
+            fixedResult = idx === '' ? null : parseInt(idx);
+        }
+
+        function clearFixed() {
+            fixedResult = null;
+        }
+
+        function startDraw() {
+            const cardsContainer = document.getElementById('cardsContainer');
+            cardsContainer.innerHTML = '';
+
+            items.forEach(item => {
+                const container = document.createElement('div');
+                container.className = 'card-container';
+                container.innerHTML = `
+                    <div class="card">
+                        <div class="card-face card-front">${item}</div>
+                        <div class="card-face card-back">${item}</div>
+                    </div>
+                `;
+                cardsContainer.appendChild(container);
+            });
+
+            setTimeout(() => {
+                let winnerIndex;
+                if (fixedResult !== null && fixedResult < items.length) {
+                    winnerIndex = fixedResult;
+                    fixedResult = null;
+                } else {
+                    // Fisher–Yates (как в оригинале)
+                    const shuffled = [...items];
+                    for (let i = shuffled.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                    }
+                    winnerIndex = items.indexOf(shuffled[0]);
+                }
+
+                const cards = cardsContainer.querySelectorAll('.card');
+                cards.forEach((card, i) => {
+                    if (i === winnerIndex) {
+                        card.classList.add('flipped');
+                    } else {
+                        card.style.opacity = '0.45';
+                    }
+                });
+            }, 800);
+        }
+    </script>
+</body>
+</html>
